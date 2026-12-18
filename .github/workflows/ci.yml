@@ -1,0 +1,48 @@
+# Standaard ByteWork-CI (zelfde opzet in elke repo, zie ByteWork/projecten README).
+# Draait bij elke PR, ook die van Renovate: Renovate merget alleen als dit groen is.
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: install · lint · test · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run --if-present typecheck
+      - name: Lint
+        run: npm run --if-present lint
+      - name: Test
+        run: npm run --if-present test
+      - name: Build
+        run: npm run --if-present build
+
+  docker:
+    name: docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      # Zelfde Dockerfile als Coolify bouwt: een kapotte deploy zie je hier al.
+      - run: docker build --pull -t ci-${{ github.run_id }} . && docker image rm ci-${{ github.run_id }}
